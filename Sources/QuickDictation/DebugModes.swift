@@ -1,0 +1,54 @@
+import DictationCore
+import Foundation
+import Speech
+
+/// Command-line debug modes for checking each adapter in isolation.
+/// Launch with `open -W --stdout <file> -a QuickDictation.app --args <mode> …`
+/// so macOS attributes permissions to the app.
+@MainActor
+enum DebugModes {
+    /// Returns true if a debug mode was started (it exits the process when done).
+    static func runIfRequested(_ args: [String]) -> Bool {
+        if let i = args.firstIndex(of: "--transcribe-file"), i + 1 < args.count {
+            let url = URL(fileURLWithPath: args[i + 1])
+            let language = args.count > i + 2 ? DictationLanguage(rawValue: args[i + 2]) ?? .uk : .uk
+            Task { await transcribeFile(url, language) }
+            return true
+        }
+        return false
+    }
+
+    /// nonisolated: macOS calls the authorization callback on a background queue, and a
+    /// main-actor-isolated closure there trips Swift 6's isolation check (SIGTRAP).
+    nonisolated private static func requestSpeechAuthorization() async -> Bool {
+        await withCheckedContinuation { c in
+            SFSpeechRecognizer.requestAuthorization { @Sendable status in c.resume(returning: status == .authorized) }
+        }
+    }
+
+    static func trace(_ s: String) { print("TRACE \(Date().timeIntervalSince1970): \(s)"); fflush(stdout) }
+
+    private static func transcribeFile(_ url: URL, _ language: DictationLanguage) async {
+        trace("auth status before: \(SFSpeechRecognizer.authorizationStatus().rawValue)")
+        guard await requestSpeechAuthorization() else { finish("ERROR: speech recognition not authorized", code: 1) }
+        let engine = SpeechEngine()
+        do {
+            trace("authorized; installing model")
+            try await engine.installModel(for: language)
+            trace("model ready; transcribing")
+            let start = Date()
+            let text = try await engine.transcribe(fileAt: url, language: language)
+            print("TEXT: \(text)")
+            print("SECONDS: \(String(format: "%.2f", Date().timeIntervalSince(start)))")
+            finish(code: 0)
+        } catch {
+            finish("ERROR: \(error)", code: 1)
+        }
+    }
+
+    static func finish(_ message: String? = nil, code: Int32) -> Never {
+        if let message { print(message) }
+        fflush(stdout)
+        exit(code)
+    }
+}
