@@ -1,3 +1,5 @@
+import AppKit
+import AVFoundation
 import DictationCore
 import Foundation
 import Speech
@@ -13,6 +15,10 @@ enum DebugModes {
             let url = URL(fileURLWithPath: args[i + 1])
             let language = args.count > i + 2 ? DictationLanguage(rawValue: args[i + 2]) ?? .uk : .uk
             Task { await transcribeFile(url, language) }
+            return true
+        }
+        if let i = args.firstIndex(of: "--record-seconds"), i + 1 < args.count, let seconds = Double(args[i + 1]) {
+            Task { await recordAndTranscribe(seconds: seconds) }
             return true
         }
         return false
@@ -40,6 +46,32 @@ enum DebugModes {
             let text = try await engine.transcribe(fileAt: url, language: language)
             print("TEXT: \(text)")
             print("SECONDS: \(String(format: "%.2f", Date().timeIntervalSince(start)))")
+            finish(code: 0)
+        } catch {
+            finish("ERROR: \(error)", code: 1)
+        }
+    }
+
+    private static func recordAndTranscribe(seconds: Double) async {
+        guard await AVCaptureDevice.requestAccess(for: .audio) else { finish("ERROR: microphone not authorized", code: 1) }
+        guard await requestSpeechAuthorization() else { finish("ERROR: speech recognition not authorized", code: 1) }
+        let capture = AudioCapture()
+        let pressed = Date()
+        capture.onFirstBuffer = {
+            print("LIVE_AFTER_MS: \(Int(Date().timeIntervalSince(pressed) * 1000))"); fflush(stdout)
+            NSSound(named: "Tink")?.play()
+        }
+        do {
+            try capture.start()
+            try await Task.sleep(for: .seconds(seconds))
+            guard let url = try capture.stop() else { finish("TEXT: (no audio)", code: 0) }
+            NSSound(named: "Pop")?.play()
+            let start = Date()
+            let text = try await SpeechEngine().transcribe(fileAt: url, language: .uk)
+            try? FileManager.default.removeItem(at: url)
+            print("TEXT: \(text)")
+            print("SECONDS: \(String(format: "%.2f", Date().timeIntervalSince(start)))")
+            try? await Task.sleep(for: .milliseconds(300))   // let the Pop sound play
             finish(code: 0)
         } catch {
             finish("ERROR: \(error)", code: 1)
