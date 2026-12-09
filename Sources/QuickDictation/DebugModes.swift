@@ -17,6 +17,10 @@ enum DebugModes {
             Task { await transcribeFile(url, language) }
             return true
         }
+        if args.contains("--paste-test") {
+            Task { await pasteTest() }
+            return true
+        }
         if let i = args.firstIndex(of: "--record-seconds"), i + 1 < args.count, let seconds = Double(args[i + 1]) {
             Task { await recordAndTranscribe(seconds: seconds) }
             return true
@@ -76,6 +80,19 @@ enum DebugModes {
         } catch {
             finish("ERROR: \(error)", code: 1)
         }
+    }
+
+    private static func pasteTest() async {
+        Delivery.copy("quick dictation paste test")
+        print("COPIED; trusted=\(Permissions.accessibilityTrusted)"); fflush(stdout)
+        guard Permissions.accessibilityTrusted else {
+            Permissions.promptAccessibility()
+            finish("NOT PASTED: Accessibility missing", code: 1)
+        }
+        try? await Task.sleep(for: .seconds(3))
+        Delivery.pasteCommandV()
+        try? await Task.sleep(for: .milliseconds(200))
+        finish("PASTED", code: 0)
     }
 
     static func finish(_ message: String? = nil, code: Int32) -> Never {
