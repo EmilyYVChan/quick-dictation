@@ -85,7 +85,7 @@ C was dropped early as clumsy. A was the earlier recommendation because of custo
 - When transcription finishes: put the text on the general clipboard (`NSPasteboard`) **and leave it there**. The previous clipboard contents are not restored, because the user wants the text on the clipboard.
 - Then post ⌘V as keyboard events (`CGEvent`) to the frontmost app. Requires the Accessibility permission.
 - If the text is empty, don't touch the clipboard or paste. Play the error sound and show "Nothing heard" briefly in the menu.
-- **Paste only into the app that was frontmost at the stop press.** Record the frontmost app (by process ID) when recording stops. If a different app is frontmost when transcription finishes, skip the paste: the text stays on the clipboard. Play the error sound and show "App changed — text copied" in the menu. Paste is also skipped when Quick Dictation itself is frontmost, e.g. its menu is open. This can't detect a switch between tabs or windows *within* the same app. *My call,* following the wrong-window anti-goal.
+- **Paste into whichever app is frontmost when the text arrives** (the user's decision, 2026-12-10, after acceptance testing; it replaces the earlier "paste only into the app frontmost at the stop press" rule). If the user clicks into another app between stopping and the text arriving, the text goes there; the user prefers this. Paste is skipped only when Quick Dictation itself is frontmost (e.g. its menu is open): the text stays on the clipboard, the error sound plays, and "App changed — text copied" shows beside the menu bar icon. Auto-stop still never pastes.
 
 ### States, sounds, and the menu bar
 

@@ -43,11 +43,11 @@ private let transcribingAuto: [Event] = [.hotkeyPressed, .audioLive, .autoStopFi
 
 @Test func hotkeyWhileRecordingStops() {
     var m = machine(after: recordingLive)
-    #expect(m.handle(.hotkeyPressed) == [.rememberFrontmostApp, .stopCapture, .cancelAutoStop, .playSound(.pop), .setIcon(.transcribing), .transcribe])
+    #expect(m.handle(.hotkeyPressed) == [.stopCapture, .cancelAutoStop, .playSound(.pop), .setIcon(.transcribing), .transcribe])
     #expect(m.state == .transcribing(autoStopped: false))
 }
 
-@Test func autoStopStopsWithoutRememberingApp() {
+@Test func autoStopStops() {
     var m = machine(after: recordingLive)
     #expect(m.handle(.autoStopFired) == [.stopCapture, .playSound(.pop), .setIcon(.transcribing), .transcribe])
     #expect(m.state == .transcribing(autoStopped: true))

@@ -9,7 +9,6 @@ public enum Effect: Equatable, Sendable {
     case startCapture, stopCapture
     case playSound(Sound), setIcon(IconState), setStatus(String)
     case scheduleAutoStop(seconds: Double), cancelAutoStop
-    case rememberFrontmostApp
     case transcribe
     case deliver(text: String, allowPaste: Bool)
 }
@@ -50,7 +49,7 @@ public struct DictationStateMachine {
 
         case (.recording, .hotkeyPressed):
             state = .transcribing(autoStopped: false)
-            return [.rememberFrontmostApp, .stopCapture, .cancelAutoStop, .playSound(.pop), .setIcon(.transcribing), .transcribe]
+            return [.stopCapture, .cancelAutoStop, .playSound(.pop), .setIcon(.transcribing), .transcribe]
 
         case (.recording, .autoStopFired):
             state = .transcribing(autoStopped: true)

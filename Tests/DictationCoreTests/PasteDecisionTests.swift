@@ -1,25 +1,29 @@
 import Testing
 @testable import DictationCore
 
-private let appChanged = PasteDecision.copyOnly(status: "App changed — text copied")
+// User decision (2026-12-10): paste into whichever app is frontmost when the text
+// arrives, even if it differs from the app at the stop press.
+
+private let ownAppFrontmost = PasteDecision.copyOnly(status: "App changed — text copied")
 
 @Test func pastesWhenSameAppFrontmost() {
-    #expect(PasteDecision.decide(targetPID: 10, frontmostPID: 10, ownPID: 1, accessibilityTrusted: true) == .paste)
+    #expect(PasteDecision.decide(frontmostPID: 10, ownPID: 1, accessibilityTrusted: true) == .paste)
 }
 
-@Test func copiesWhenAppChanged() {
-    #expect(PasteDecision.decide(targetPID: 10, frontmostPID: 20, ownPID: 1, accessibilityTrusted: true) == appChanged)
+@Test func pastesIntoAppSwitchedToBeforeTextArrives() {
+    // Stop pressed in app 10, user clicked app 20 before delivery: paste into 20.
+    #expect(PasteDecision.decide(frontmostPID: 20, ownPID: 1, accessibilityTrusted: true) == .paste)
 }
 
 @Test func copiesWhenOwnAppFrontmost() {
-    #expect(PasteDecision.decide(targetPID: 1, frontmostPID: 1, ownPID: 1, accessibilityTrusted: true) == appChanged)
+    #expect(PasteDecision.decide(frontmostPID: 1, ownPID: 1, accessibilityTrusted: true) == ownAppFrontmost)
 }
 
-@Test func copiesWhenNoTarget() {
-    #expect(PasteDecision.decide(targetPID: nil, frontmostPID: 10, ownPID: 1, accessibilityTrusted: true) == appChanged)
+@Test func copiesWhenNoFrontmostApp() {
+    #expect(PasteDecision.decide(frontmostPID: nil, ownPID: 1, accessibilityTrusted: true) == ownAppFrontmost)
 }
 
 @Test func copiesWhenNotTrusted() {
-    #expect(PasteDecision.decide(targetPID: 10, frontmostPID: 10, ownPID: 1, accessibilityTrusted: false)
+    #expect(PasteDecision.decide(frontmostPID: 10, ownPID: 1, accessibilityTrusted: false)
             == .copyOnly(status: "Missing: Accessibility"))
 }
