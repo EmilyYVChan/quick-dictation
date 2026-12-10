@@ -43,3 +43,14 @@ private func discreteFormat(channels: UInt32, interleaved: Bool) -> AVAudioForma
 }
 
 @Test func concatenateEmptyIsNil() { #expect(MonoExtractor.concatenate([]) == nil) }
+
+@Test func rejectsZeroSampleRateInput() {
+    // No usable input device (e.g. lid closed, no external mic) reports a 0 Hz format;
+    // installTap with it raises an Objective-C exception and crashes the app.
+    let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 0, channels: 1, interleaved: false)
+    #expect(fmt.map(MonoExtractor.isUsableInput) ?? false == false)
+}
+
+@Test func acceptsNineChannelVoiceProcessedInput() {
+    #expect(MonoExtractor.isUsableInput(discreteFormat(channels: 9, interleaved: false)))
+}

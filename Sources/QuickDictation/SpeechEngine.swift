@@ -10,8 +10,12 @@ final class SpeechEngine {
     }
 
     func isModelInstalled(for language: DictationLanguage) async -> Bool {
-        let request = try? await AssetInventory.assetInstallationRequest(supporting: [makeTranscriber(language)])
-        return request == nil
+        // A thrown error means "can't tell": treat as not installed (try? would flatten it to nil = installed).
+        do {
+            return try await AssetInventory.assetInstallationRequest(supporting: [makeTranscriber(language)]) == nil
+        } catch {
+            return false
+        }
     }
 
     func installModel(for language: DictationLanguage) async throws {

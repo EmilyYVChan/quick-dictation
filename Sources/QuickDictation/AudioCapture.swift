@@ -1,7 +1,7 @@
 import AVFoundation
 import DictationCore
 
-enum AudioCaptureError: Error { case microphoneNotAuthorized, writeFailed }
+enum AudioCaptureError: Error { case microphoneNotAuthorized, noInputDevice }
 
 /// Collects mono buffers from the audio thread. Guarded by a lock.
 private final class BufferCollector: @unchecked Sendable {
@@ -39,6 +39,7 @@ final class AudioCapture {
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)
         let format = input.outputFormat(forBus: 0)
+        guard MonoExtractor.isUsableInput(format) else { throw AudioCaptureError.noInputDevice }
         collector = BufferCollector()
         let notify: @Sendable () -> Void = { [weak self] in
             Task { @MainActor in self?.onFirstBuffer?() }

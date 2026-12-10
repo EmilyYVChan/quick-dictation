@@ -14,6 +14,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// Missing permissions, each offered as an "Open Settings…" item.
     var missingPanes: () -> [Permissions.Pane] = { [] }
 
+    /// True while the menu is being shown (used to avoid pasting into our own menu).
+    private(set) var isMenuOpen = false
+
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private var status = DictationStateMachine.readyStatus
@@ -47,6 +50,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         item.button?.title = text.map { " \($0)" } ?? ""
         item.button?.imagePosition = .imageLeft
     }
+
+    func menuWillOpen(_ menu: NSMenu) { isMenuOpen = true }
+    func menuDidClose(_ menu: NSMenu) { isMenuOpen = false }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()

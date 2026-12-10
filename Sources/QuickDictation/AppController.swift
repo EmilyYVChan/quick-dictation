@@ -12,17 +12,13 @@ final class AppController {
     private var hotkey: HotkeyManager?
 
     private var language = DictationLanguage.load(from: .standard)
-    private var downloadingModel = false
+    private var modelState = Readiness.ModelState.installed
     private var hotkeyUnavailable = false
     private var recordingURL: URL?
     private var autoStopTask: Task<Void, Never>?
     private var statusRevertTask: Task<Void, Never>?
     /// Test hook: `--auto-stop-seconds N` overrides the 180 s auto-stop.
     private let autoStopOverride: Double?
-
-    private static let transientStatuses: Set<String> = [
-        "Nothing heard", "App changed — text copied", "Auto-stopped — text copied", "Transcription failed",
-    ]
 
     init(arguments: [String]) {
         if let i = arguments.firstIndex(of: "--auto-stop-seconds"), i + 1 < arguments.count {
@@ -69,10 +65,9 @@ final class AppController {
     /// Why recording can't start right now, if anything. Permissions are re-read each time,
     /// so granting one in System Settings takes effect on the next press.
     private func currentBlocker() -> String? {
-        if downloadingModel { return "Downloading speech model…" }
-        if !Permissions.microphoneAuthorized { return "Missing: Microphone" }
-        if !Permissions.speechAuthorized { return "Missing: Speech Recognition" }
-        return nil
+        Readiness.blocker(model: modelState,
+                          microphoneAuthorized: Permissions.microphoneAuthorized,
+                          speechAuthorized: Permissions.speechAuthorized)
     }
 
     private func idleStatus() -> String {
@@ -89,11 +84,17 @@ final class AppController {
 
     private func ensureModel() async {
         let wanted = language
-        guard !(await speech.isModelInstalled(for: wanted)) else { refreshStatus(); return }
-        downloadingModel = true
+        guard !(await speech.isModelInstalled(for: wanted)) else { modelState = .installed; refreshStatus(); return }
+        modelState = .downloading
         refreshStatus()
-        do { try await speech.installModel(for: wanted) } catch { NSSound(named: Sound.basso.rawValue)?.play() }
-        downloadingModel = false
+        do {
+            try await speech.installModel(for: wanted)
+            modelState = .installed
+        } catch {
+            // Stay blocked: recording now would be untranscribable. Retried on the next press.
+            modelState = .missing
+            NSSound(named: Sound.basso.rawValue)?.play()
+        }
         refreshStatus()
     }
 
@@ -109,6 +110,7 @@ final class AppController {
     private func hotkeyPressed() {
         statusRevertTask?.cancel()
         menuBar.setBanner(nil)
+        if modelState == .missing { Task { await ensureModel() } }
         machine.blocker = currentBlocker()
         send(.hotkeyPressed)
     }
@@ -166,6 +168,7 @@ final class AppController {
         Delivery.copy(text)
         guard allowPaste else { return }
         let decision = PasteDecision.decide(
+            ownMenuOpen: menuBar.isMenuOpen,
             frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
             ownPID: ProcessInfo.processInfo.processIdentifier,
             accessibilityTrusted: Permissions.accessibilityTrusted)
@@ -181,9 +184,8 @@ final class AppController {
 
     private func showStatus(_ text: String) {
         menuBar.setStatus(text)
-        statusRevertTask?.cancel()
-        guard Self.transientStatuses.contains(text) else { menuBar.setBanner(nil); return }
         menuBar.setBanner(text)
+        statusRevertTask?.cancel()
         statusRevertTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }

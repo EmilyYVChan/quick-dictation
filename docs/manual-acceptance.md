@@ -19,3 +19,5 @@ Hotkey: ⌃⌥⌘D. Wait for the "tink" before speaking. Record PASS / FAIL and 
 | 12 | Stop-to-text under 1.5 s for a 30 s clip | PASS | user, 2026-12-10 |
 | 13 | Mic indicator (orange dot) off while idle | PASS | user, 2026-12-10 |
 | 14 | UK / US / Australian switch works and persists after quitting | PASS | user, 2026-12-10 |
+| 15 | Menu open when text arrives → copy only + `App changed — text copied` (added after final review) | | |
+| 16 | Offline first launch / language switch → `Speech model not installed`, press refused, retried next press (added after final review) | | |

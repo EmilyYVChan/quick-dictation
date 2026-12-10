@@ -3,6 +3,12 @@ import AVFoundation
 /// Voice processing delivers the same signal on every channel (9 on this Mac), and
 /// Apple's speech engine returns nothing for multichannel audio. Keep channel 0 only.
 public enum MonoExtractor {
+    /// False when there's no usable input device (e.g. lid closed, no external mic):
+    /// installing a tap with such a format raises an Objective-C exception.
+    public static func isUsableInput(_ format: AVAudioFormat) -> Bool {
+        format.sampleRate > 0 && format.channelCount > 0
+    }
+
     public static func channel0(of buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer {
         let src = buffer.format
         let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: src.sampleRate, channels: 1, interleaved: false)!

@@ -5,9 +5,11 @@ public enum PasteDecision: Equatable, Sendable {
     case paste
     case copyOnly(status: String?)
 
-    public static func decide(frontmostPID: Int32?, ownPID: Int32, accessibilityTrusted: Bool) -> PasteDecision {
+    /// `ownMenuOpen`: a status-item menu doesn't make the app frontmost, so check it directly;
+    /// a ⌘V posted while the menu is tracking would be swallowed.
+    public static func decide(ownMenuOpen: Bool, frontmostPID: Int32?, ownPID: Int32, accessibilityTrusted: Bool) -> PasteDecision {
         guard accessibilityTrusted else { return .copyOnly(status: "Missing: Accessibility") }
-        guard let frontmostPID, frontmostPID != ownPID else {
+        guard !ownMenuOpen, let frontmostPID, frontmostPID != ownPID else {
             return .copyOnly(status: "App changed — text copied")
         }
         return .paste
